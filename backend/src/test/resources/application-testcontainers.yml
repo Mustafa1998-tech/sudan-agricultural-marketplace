@@ -1,0 +1,11 @@
+app:
+  jwt:
+    secret: test-only-secret-that-is-at-least-32-characters-long
+    expiration-minutes: 60
+  storage:
+    type: local
+    local-dir: ./target/test-uploads
+  seed:
+    enabled: false
+  scheduling:
+    enabled: false

@@ -1,0 +1,13 @@
+.env
+backend/target/
+backend/uploads/
+frontend/node_modules/
+frontend/.next/
+frontend/test-results/
+frontend/playwright-report/
+uploads/
+*.log
+.DS_Store
+.idea/
+*.iml
+.vscode/

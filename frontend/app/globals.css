@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+body {
+  background-color: #fafaf9;
+  color: #1c1917;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

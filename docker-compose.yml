@@ -1,0 +1,183 @@
+name: sudan-marketplace
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: sm-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sudanmarket}
+      POSTGRES_USER: ${POSTGRES_USER:-sudan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: sm-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  object-storage:
+    # RustFS replaces MinIO: MinIO removed its public images from Docker Hub (Sep 2026)
+    # and quay.io requires authentication. RustFS exposes the same S3 API; swap the image
+    # back to a MinIO mirror without any application change when one is available.
+    image: rustfs/rustfs:1.1.0
+    container_name: sm-object-storage
+    environment:
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-rustfsadmin}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - object-storage-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:9000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: sudan-marketplace-backend:local
+    container_name: sm-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      object-storage:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sudanmarket}
+      DB_USERNAME: ${POSTGRES_USER:-sudan}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-dev}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-production-32ch}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-1440}
+      STORAGE_TYPE: s3
+      MINIO_ENDPOINT: http://object-storage:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-rustfsadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-rustfsadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-receipts}
+      SEED_ENABLED: ${SEED_ENABLED:-true}
+      SCHEDULING_ENABLED: "false"
+      SERVER_PORT: "8081"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8081}:8081"
+    volumes:
+      - backend-uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  worker:
+    image: sudan-marketplace-backend:local
+    container_name: sm-worker
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-sudanmarket}
+      DB_USERNAME: ${POSTGRES_USER:-sudan}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-dev}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-production-32ch}
+      STORAGE_TYPE: s3
+      MINIO_ENDPOINT: http://object-storage:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-rustfsadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-rustfsadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-receipts}
+      SEED_ENABLED: "false"
+      SCHEDULING_ENABLED: "true"
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    volumes:
+      - backend-uploads:/app/uploads
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sm-frontend
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      API_INTERNAL_URL: http://backend:8081
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sm-nginx
+    depends_on:
+      - frontend
+      - backend
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      - sm-net
+    restart: unless-stopped
+
+networks:
+  sm-net:
+    name: sudan-marketplace-net
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:
+  object-storage-data:
+  backend-uploads:
