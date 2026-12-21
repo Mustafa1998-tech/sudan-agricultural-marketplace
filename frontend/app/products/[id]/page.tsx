@@ -76,12 +76,20 @@ export default function ProductDetailPage() {
                 min={1}
                 max={Math.max(1, item.availableQty)}
                 value={quantity}
-                onChange={(event) => setQuantity(Math.max(1, Number(event.target.value)))}
+                onChange={(event) => {
+                  const requested = Number(event.target.value);
+                  const clamped = Math.min(Math.max(1, requested || 1), Math.max(1, item.availableQty));
+                  setQuantity(clamped);
+                }}
                 className="w-28"
               />
+              <span className="text-xs text-stone-500">الحد الأقصى المتاح: {item.availableQty}</span>
             </label>
             {user?.role === "BUYER" ? (
-              <Button onClick={() => addToCart.mutate()} disabled={addToCart.isPending || item.availableQty <= 0}>
+              <Button
+                onClick={() => addToCart.mutate()}
+                disabled={addToCart.isPending || item.availableQty <= 0 || quantity > item.availableQty}
+              >
                 {addToCart.isPending ? "جارٍ الإضافة…" : "أضف إلى السلة"}
               </Button>
             ) : (

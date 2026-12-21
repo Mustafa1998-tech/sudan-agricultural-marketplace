@@ -30,6 +30,8 @@ function ProductsView() {
   });
   const [adjustFor, setAdjustFor] = useState<string | null>(null);
   const [adjust, setAdjust] = useState({ delta: "", reason: "" });
+  const [editFor, setEditFor] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", priceSdg: "" });
 
   const products = useQuery({
     queryKey: ["seller-products"],
@@ -88,6 +90,21 @@ function ProductsView() {
       setAdjustFor(null);
       setAdjust({ delta: "", reason: "" });
       success("تم تعديل المخزون");
+    },
+    onError: failure,
+  });
+  const updateProduct = useMutation({
+    mutationFn: (productId: string) =>
+      api<Product>(`/seller/products/${productId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: editForm.name,
+          priceMinor: Math.round(Number(editForm.priceSdg) * 100),
+        }),
+      }),
+    onSuccess: () => {
+      setEditFor(null);
+      success("تم حفظ تعديلات المنتج");
     },
     onError: failure,
   });
@@ -181,7 +198,28 @@ function ProductsView() {
                 <Button variant="ghost" onClick={() => setAdjustFor(adjustFor === product.id ? null : product.id)}>
                   تعديل المخزون
                 </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditFor(editFor === product.id ? null : product.id);
+                    setEditForm({ name: product.name, priceSdg: String(product.priceMinor / 100) });
+                  }}
+                >
+                  تعديل البيانات والسعر
+                </Button>
               </div>
+              {editFor === product.id ? (
+                <div className="flex flex-col gap-2 rounded-md bg-stone-50 p-3 sm:flex-row">
+                  <Input placeholder="اسم المنتج" value={editForm.name}
+                    onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} className="flex-1" />
+                  <Input type="number" min="0" placeholder="السعر (ج.س)" value={editForm.priceSdg}
+                    onChange={(event) => setEditForm({ ...editForm, priceSdg: event.target.value })} className="sm:w-36" />
+                  <Button onClick={() => updateProduct.mutate(product.id)}
+                    disabled={!editForm.name.trim() || !editForm.priceSdg || updateProduct.isPending}>
+                    حفظ
+                  </Button>
+                </div>
+              ) : null}
               {adjustFor === product.id ? (
                 <div className="flex flex-col gap-2 rounded-md bg-stone-50 p-3 sm:flex-row">
                   <Input type="number" placeholder="الفرق (+/-)" value={adjust.delta}

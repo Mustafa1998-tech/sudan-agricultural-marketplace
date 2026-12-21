@@ -11,3 +11,5 @@ uploads/
 .idea/
 *.iml
 .vscode/
+frontend/test-results-visual/
+frontend/playwright-report-visual/

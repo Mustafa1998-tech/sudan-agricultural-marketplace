@@ -160,7 +160,7 @@ function PlatformView() {
           {(categories.data ?? []).map((item) => (
             <li key={item.id} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1">
               {item.nameAr}
-              <button className="text-red-600" onClick={() => deleteCategory.mutate(item.id)}>
+              <button className="text-red-600" aria-label={`حذف الفئة ${item.nameAr}`} onClick={() => deleteCategory.mutate(item.id)}>
                 ×
               </button>
             </li>

@@ -15,6 +15,7 @@ function SearchInner() {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [categoryId, setCategoryId] = useState(params.get("categoryId") ?? "");
   const [filters, setFilters] = useState({ q: params.get("q") ?? "", categoryId: params.get("categoryId") ?? "" });
+  const [pageIndex, setPageIndex] = useState(0);
 
   const categories = useQuery({
     queryKey: ["categories"],
@@ -22,8 +23,8 @@ function SearchInner() {
   });
 
   const products = useQuery({
-    queryKey: ["public-products", filters],
-    queryFn: () => api<Page<Product>>(`/public/products${qs({ ...filters, size: 24 })}`),
+    queryKey: ["public-products", filters, pageIndex],
+    queryFn: () => api<Page<Product>>(`/public/products${qs({ ...filters, page: pageIndex, size: 24 })}`),
   });
 
   return (
@@ -33,6 +34,7 @@ function SearchInner() {
         className="flex flex-col gap-2 rounded-lg border border-stone-200 bg-white p-4 sm:flex-row"
         onSubmit={(event) => {
           event.preventDefault();
+          setPageIndex(0);
           setFilters({ q, categoryId });
         }}
       >
@@ -60,6 +62,23 @@ function SearchInner() {
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
+          {products.data.totalPages > 1 ? (
+            <div className="flex items-center justify-center gap-3">
+              <Button variant="outline" disabled={pageIndex === 0} onClick={() => setPageIndex((p) => Math.max(0, p - 1))}>
+                السابق
+              </Button>
+              <span className="text-sm text-stone-600">
+                صفحة {pageIndex + 1} من {products.data.totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={pageIndex + 1 >= products.data.totalPages}
+                onClick={() => setPageIndex((p) => p + 1)}
+              >
+                التالي
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : (
         <Empty label="لا توجد نتائج مطابقة" />

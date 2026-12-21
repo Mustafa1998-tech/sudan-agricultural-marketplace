@@ -26,6 +26,15 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+interface SavedAddress {
+  id: string;
+  label?: string | null;
+  city: string;
+  addressLine: string;
+  phone?: string | null;
+  isDefault: boolean;
+}
+
 function CheckoutForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -34,10 +43,15 @@ function CheckoutForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { paymentMethod: "BANK_TRANSFER" },
+  });
+  const addresses = useQuery({
+    queryKey: ["addresses"],
+    queryFn: () => api<SavedAddress[]>("/users/me/addresses"),
   });
 
   const onSubmit = async (values: FormValues) => {
@@ -89,6 +103,28 @@ function CheckoutForm() {
               {errors.deliveryAddress ? <span className="text-xs text-red-600">{errors.deliveryAddress.message}</span> : null}
             </Field>
           </div>
+          {addresses.data && addresses.data.length > 0 ? (
+            <div className="sm:col-span-2">
+              <p className="mb-1 text-sm font-medium text-stone-700">أو استخدم عنواناً محفوظاً:</p>
+              <div className="flex flex-wrap gap-2">
+                {addresses.data.map((address) => (
+                  <button
+                    type="button"
+                    key={address.id}
+                    onClick={() => {
+                      setValue("deliveryCity", address.city);
+                      setValue("deliveryAddress", address.addressLine);
+                      if (address.phone) setValue("buyerPhone", address.phone);
+                    }}
+                    className="rounded-full border border-stone-300 bg-white px-3 py-1 text-xs text-stone-700 transition hover:border-emerald-400 hover:text-emerald-800"
+                  >
+                    {address.label ? `${address.label} — ` : ""}
+                    {address.city}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="sm:col-span-2">
             <Field label="ملاحظات (اختياري)">
               <Textarea {...register("notes")} rows={2} />

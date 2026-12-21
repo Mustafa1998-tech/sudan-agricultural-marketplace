@@ -1,9 +1,38 @@
 @import "tailwindcss";
 
+:root {
+  --brand-900: #064e3b;
+  --brand-700: #047857;
+  --brand-50: #ecfdf5;
+  --surface: #fafaf9;
+  --ink: #1c1917;
+}
+
+html {
+  color-scheme: light;
+}
+
 body {
-  background-color: #fafaf9;
-  color: #1c1917;
-  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  background-color: var(--surface);
+  color: var(--ink);
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", system-ui, sans-serif;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--brand-700);
+  outline-offset: 2px;
+}
+
+@keyframes shimmer {
+  0% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.45; }
+}
+
+.skeleton {
+  animation: shimmer 1.4s ease-in-out infinite;
+  background-color: #e7e5e4;
+  border-radius: 0.5rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
